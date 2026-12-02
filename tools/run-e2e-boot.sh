@@ -368,6 +368,31 @@ for site in ecopulse-smart-city guest; do
     fi
 done
 
+# The eco-hero logo is an editable image mapped to the imported document; a
+# hard-coded /documents/group/... path is not a URL Liferay serves (#39).
+echo "🔍 Checking the eco-hero logo..."
+for site in ecopulse-smart-city guest; do
+    home_file="${WORK_DIR}/home-${site}.html"
+    curl -sSL -o "$home_file" "${BASE_URL}/web/${site}" || true
+    logo="$(python3 -c '
+import re, sys
+html = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+m = re.search(r"<img[^>]*data-lfr-editable-id=\"logo\"[^>]*>", html)
+src = re.search(r"\bsrc=\"([^\"]+)\"", m.group(0)) if m else None
+print(src.group(1).replace("&amp;", "&") if src else "")
+' "$home_file")"
+    case "$logo" in
+        "") code="no logo img" ;;
+        http*) code="$(curl -s -o /dev/null -w '%{http_code}' "$logo" || true)" ;;
+        *) code="$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}${logo}" || true)" ;;
+    esac
+    if [ "$code" = "200" ]; then
+        echo "  ✅ ${site} eco-hero logo ${logo%%\?*} -> 200"
+    else
+        fail "${site} eco-hero logo '${logo}' -> ${code}"
+    fi
+done
+
 # Re-importing ecopulse-batch (a redeploy, or a new release on an existing
 # project) updates the object definitions; it must not drop the relationship.
 echo "🔍 Redeploying ecopulse-batch..."

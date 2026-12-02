@@ -17,8 +17,12 @@
 		</p>
 	</div>
 
-	<!-- The EcoPulse Grid Map Custom Element -->
+	<!-- The EcoPulse Grid Map Custom Element. The tag alone defines nothing: the
+		fragment loads the ecopulse-grid-map client extension's script and CSS,
+		which Liferay serves under /o/ecopulse-grid-map/. -->
+	<link href="/o/ecopulse-grid-map/assets/index.css" rel="stylesheet" />
 	<ecopulse-grid-map microserviceurl="${htmlUtil.escape(configuration.microserviceUrl)}"></ecopulse-grid-map>
+	<script src="/o/ecopulse-grid-map/main.js" type="module"></script>
 
 	<div class="mt-4 p-3 bg-light rounded small border-left border-innovation">
 		<strong class="text-navy">Operator Note:</strong>

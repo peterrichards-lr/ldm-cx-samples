@@ -325,6 +325,28 @@ check_links() {
 }
 check_links ""
 
+# The grid-monitor and impact-calculator fragments carry custom element tags,
+# which define nothing unless the page loads the client extension's script
+# (#38): the EcoPulse home page (the only page that places them; the Veridian
+# home page doesn't) must reference both scripts, and Liferay must serve them.
+echo "🔍 Checking the custom element scripts..."
+for site in ecopulse-smart-city; do
+    home_file="${WORK_DIR}/home-${site}.html"
+    curl -sSL -o "$home_file" "${BASE_URL}/web/${site}" || true
+    for cx in ecopulse-grid-map ecopulse-impact-calculator; do
+        script="/o/${cx}/main.js"
+        if ! grep -q "src=\"${script}\"" "$home_file"; then
+            fail "${site} home page does not load ${script}"
+            continue
+        fi
+        type="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "${BASE_URL}${script}" || true)"
+        case "$type" in
+            "200 "*javascript*) echo "  ✅ ${site} loads ${script} (${type})" ;;
+            *) fail "${site} loads ${script}, which returns '${type}'" ;;
+        esac
+    done
+done
+
 # The Energy Sector display page renders a sector for a visitor, on both sites.
 echo "🔍 Checking display pages..."
 sector_id="$(py "/o/c/energysectors/by-external-reference-code/N-1" 'd.get("id")')"

@@ -14,6 +14,9 @@
 
 - **`ecopulse-grid-map`**: A React-based Energy Grid Monitor with live status pulses and Headless API integration.
 - **`ecopulse-impact-calculator`**: A React widget calculating real-time CO2 savings from `GreenInitiative` data.
+
+On the sites they appear inside the `grid-monitor` and `impact-calculator` fragments. A custom element tag in fragment HTML defines nothing on its own, so each fragment loads its client extension's `main.js` and `assets/index.css` from `/o/<client extension>/`. `grid-monitor` passes its `microserviceUrl` configuration to the element, which is how LDM (`.ldm/fragment-overrides.json`) points it at the routed microservice.
+
 - **`ecopulse-object-action`**: A Node.js backend that validates and enriches sustainability data.
 - **`ecopulse-workflow-action`**: Handles automated city approval steps via "Machine Approver" logic.
 - **`ecopulse-microservice`**: A Node.js service providing "Advanced Metrics" (Efficiency, Carbon Intensity) to the grid.
@@ -45,4 +48,4 @@ The project utilizes the Liferay Meridian pattern for site orchestration and fra
 
 ---
 
-_Last Updated: 2026-11-23_ | _Last Reviewed: 2026-11-23_
+_Last Updated: 2026-12-02_ | _Last Reviewed: 2026-12-02_

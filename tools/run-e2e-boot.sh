@@ -313,9 +313,10 @@ check_links ""
 
 # The grid-monitor and impact-calculator fragments carry custom element tags,
 # which define nothing unless the page loads the client extension's script
-# (#38): each home page must reference both scripts, and Liferay must serve them.
+# (#38): the EcoPulse home page (the only page that places them; the Veridian
+# home page doesn't) must reference both scripts, and Liferay must serve them.
 echo "🔍 Checking the custom element scripts..."
-for site in ecopulse-smart-city guest; do
+for site in ecopulse-smart-city; do
     home_file="${WORK_DIR}/home-${site}.html"
     curl -sSL -o "$home_file" "${BASE_URL}/web/${site}" || true
     for cx in ecopulse-grid-map ecopulse-impact-calculator; do

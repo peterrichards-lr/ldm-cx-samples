@@ -15,6 +15,14 @@
 # The host name (LDM_HOST_NAME, default sample.local) must resolve to this
 # machine. Credentials for the API checks: LIFERAY_USER / LIFERAY_PASSWORD
 # (default test@liferay.com / test).
+#
+# LDM_E2E_TMP=<dir> puts the throwaway project under <dir> instead of the
+# system temp dir. Docker must be able to mount it: with Colima, which only
+# shares $HOME and /Volumes, use e.g. LDM_E2E_TMP="$HOME/.ldm-e2e-tmp".
+#
+# E2E_BOOT_HOOK=<executable> runs once all checks have run, while Liferay is
+# still up, with BASE_URL, PROJECT_ID and PROJECT_DIR in its environment. Use it
+# for extra, one-off checks; its exit code does not affect the result.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,7 +35,13 @@ PROJECT_ID="e2e-boot"
 HOST_NAME="${LDM_HOST_NAME:-sample.local}"
 BASE_URL="${LIFERAY_URL:-http://${HOST_NAME}:8080}"
 AUTH="${LIFERAY_USER:-test@liferay.com}:${LIFERAY_PASSWORD:-test}"
-WORK_DIR="$(mktemp -d)"
+# LDM_E2E_TMP: a parent Docker can mount (see the header).
+if [ -n "${LDM_E2E_TMP:-}" ]; then
+    mkdir -p "$LDM_E2E_TMP"
+    WORK_DIR="$(mktemp -d "${LDM_E2E_TMP}/ldm-e2e.XXXXXX")"
+else
+    WORK_DIR="$(mktemp -d)"
+fi
 # Outside WORK_DIR, which is deleted on exit.
 DIAG_DIR="${LDM_DIAG_DIR:-$(dirname "$WORK_DIR")/ldm-boot-diagnostics-$$}"
 
@@ -387,6 +401,12 @@ with zipfile.ZipFile(sys.argv[1], "a") as z: z.comment = b"e2e-boot redeploy"' "
     fi
 else
     fail "could not redeploy ecopulse-batch (package zip: ${batch_zip:-none}; installed: ${installed_zip:-none})"
+fi
+
+# Optional extra checks while Liferay is still up (see the header).
+if [ -n "${E2E_BOOT_HOOK:-}" ]; then
+    echo "🔍 Running E2E_BOOT_HOOK ${E2E_BOOT_HOOK}..."
+    BASE_URL="$BASE_URL" PROJECT_ID="$PROJECT_ID" PROJECT_DIR="$PROJECT_DIR" "$E2E_BOOT_HOOK" || true
 fi
 
 if [ "$FAILED" -ne 0 ]; then

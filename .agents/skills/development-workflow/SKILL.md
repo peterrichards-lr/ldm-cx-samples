@@ -13,4 +13,4 @@ description: Activate this skill whenever packaging extensions, running builds, 
 
 ---
 
-_Last Updated: 2026-07-20_ | _Last Reviewed: 2026-11-25_
+_Last Updated: 2026-07-20_ | _Last Reviewed: 2026-12-02_

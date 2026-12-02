@@ -7,7 +7,25 @@
 						"key": "eco-hero"
 					},
 					"fragmentConfig": {},
-					"fragmentFields": []
+					"fragmentFields": [
+						{
+							"id": "logo",
+							"value": {
+								"fragmentImage": {
+									"description": {
+										"value_i18n": {
+											"en_US": "City of Veridian Logo"
+										}
+									},
+									"url": {
+										"value_i18n": {
+											"en_US": "[$DOCUMENT_URL:/site-initializer/documents/group/veridian-logo.svg$]"
+										}
+									}
+								}
+							}
+						}
+					]
 				},
 				"type": "Fragment"
 			},

@@ -87,13 +87,18 @@ export LDM_SAMPLES_PATH="$SAMPLES_ROOT"
 PROJECT_DIR="${WORK_DIR}/${PROJECT_ID}"
 cleanup() {
     local status=$?
+    # Diagnostics are collected on every run, so a passing boot's timeline can
+    # be compared with a failing one; the log tail is printed only on failure.
+    echo "ℹ️ Collecting diagnostics in ${DIAG_DIR}"
+    mkdir -p "$DIAG_DIR"
+    docker ps -a > "${DIAG_DIR}/containers.txt" 2>&1 || true
+    docker ps -aq --filter "name=^${PROJECT_ID}-" | xargs -r docker inspect \
+        --format '{{.Name}} status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} exit={{.State.ExitCode}}' \
+        > "${DIAG_DIR}/container-state.txt" 2>&1 || true
+    docker logs "$PROJECT_ID" > "${DIAG_DIR}/liferay.log" 2>&1 || true
+    ls -laR "${PROJECT_DIR}/deploy" "${PROJECT_DIR}/osgi" "${PROJECT_DIR}/.ldm" \
+        > "${DIAG_DIR}/project-dirs.txt" 2>&1 || true
     if [ "$status" -ne 0 ] || [ "$FAILED" -ne 0 ]; then
-        echo "⚠️ Collecting diagnostics in ${DIAG_DIR}"
-        mkdir -p "$DIAG_DIR"
-        docker ps -a > "${DIAG_DIR}/containers.txt" 2>&1 || true
-        docker logs --tail 2000 "$PROJECT_ID" > "${DIAG_DIR}/liferay.log" 2>&1 || true
-        ls -laR "${PROJECT_DIR}/deploy" "${PROJECT_DIR}/osgi" "${PROJECT_DIR}/.ldm" \
-            > "${DIAG_DIR}/project-dirs.txt" 2>&1 || true
         tail -n 150 "${DIAG_DIR}/liferay.log" || true
     fi
     ldm down "$PROJECT_ID" --non-interactive || true
@@ -424,6 +429,31 @@ with zipfile.ZipFile(sys.argv[1], "a") as z: z.comment = b"e2e-boot redeploy"' "
 else
     fail "could not redeploy ecopulse-batch (package zip: ${batch_zip:-none}; installed: ${installed_zip:-none})"
 fi
+
+# The CX service containers (the Node services) must end the run healthy,
+# with a Docker healthcheck (from their LCP.json probes, #49), never
+# OOM-killed (#46) and never restarted. Checked last, so it covers the whole
+# run, including the batch redeploy.
+echo "🔍 Checking the service containers..."
+services="$(docker ps -a --format '{{.Names}}' --filter "name=^${PROJECT_ID}-" | grep -vx "${PROJECT_ID}-db" | sort || true)"
+if [ -z "$services" ]; then
+    fail "no CX service containers found for ${PROJECT_ID}"
+fi
+for svc in $services; do
+    state=""
+    # A container can still be "starting" its healthcheck; give it 2 minutes.
+    for _ in $(seq 1 24); do
+        state="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.State.OOMKilled}} {{.RestartCount}}' "$svc" 2>/dev/null || echo "missing")"
+        case "$state" in *" starting "*) sleep 5 ;; *) break ;; esac
+    done
+    read -r status health oom restarts <<< "$state"
+    if [ "$status" = "running" ] && [ "$health" = "healthy" ] && [ "$oom" = "false" ] && [ "$restarts" = "0" ]; then
+        echo "  ✅ ${svc}: running, healthy, no OOM kill, no restarts"
+    else
+        fail "${svc}: status=${status} health=${health} oom=${oom} restarts=${restarts:-?}"
+        docker logs --tail 20 "$svc" 2>&1 | sed 's/^/    /' || true
+    fi
+done
 
 # Optional extra checks while Liferay is still up (see the header).
 if [ -n "${E2E_BOOT_HOOK:-}" ]; then

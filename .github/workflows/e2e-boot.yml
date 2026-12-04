@@ -2,9 +2,17 @@ name: E2E Boot Test
 
 # Boots Liferay from the .ldmp and checks that both sample sites come up
 # (tools/run-e2e-boot.sh). Slower than e2e.yml and needs the activation key,
-# so it runs on demand: manually, or on a PR labelled `e2e-boot`.
+# so it runs on demand: manually, or on a PR labelled `e2e-boot`. A manual run
+# can boot several times in parallel (`repeat`), to check an intermittent
+# failure in one go; separate runs on the same ref would cancel each other.
 on:
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: 'How many independent boots to run in parallel'
+        type: choice
+        options: ['1', '2', '3', '4', '5']
+        default: '1'
   pull_request:
     types: [labeled, synchronize]
 
@@ -18,11 +26,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  boot:
-    name: Boot Liferay from the samples package
+  plan:
+    name: Plan boots
     if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e-boot')
     runs-on: ubuntu-latest
+    outputs:
+      boots: ${{ steps.boots.outputs.boots }}
+    steps:
+      - id: boots
+        env:
+          REPEAT: ${{ inputs.repeat || '1' }}
+        run: echo "boots=$(jq -nc --argjson n "$REPEAT" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
+
+  boot:
+    name: Boot Liferay from the samples package (${{ matrix.boot }})
+    needs: plan
+    runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        boot: ${{ fromJSON(needs.plan.outputs.boots) }}
 
     steps:
       - name: Checkout code
@@ -66,10 +90,12 @@ jobs:
           LDM_DIAG_DIR: ${{ runner.temp }}/ldm-diagnostics
         run: ./tools/run-e2e-boot.sh
 
+      # Uploaded on every run, so a passing boot's Liferay log can be compared
+      # with a failing one. Named per boot and attempt: names must be unique.
       - name: Upload diagnostics
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ldm-boot-diagnostics
+          name: ldm-boot-diagnostics-${{ matrix.boot }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ldm-diagnostics
           if-no-files-found: ignore

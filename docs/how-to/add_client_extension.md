@@ -15,7 +15,7 @@ When contributing a new Client Extension to the `ldm-cx-samples` repository, ens
     }
     ```
 
-4. If your extension is a backend node/microservice, assign a unique port in your `LCP.json` between `3005-3099` (e.g. `3005`).
+4. If your extension is a backend node/microservice, assign a unique port in your `LCP.json` between `3005-3099` (e.g. `3005`), mark it `external: true`, and add a `readinessProbe` and a `livenessProbe` on a `/ready` route (copy them from `ecopulse-object-action/LCP.json`). LDM uses the probes as the container's healthcheck.
 5. If your extension has a `Dockerfile`, base it on a supported Node LTS image (currently `node:22-slim`, matching CI), and add a `.dockerignore` containing `node_modules`, `build`, `dist` and `.env`. This stops host-compiled native binaries from being copied into the image. Start the server with `CMD ["node", "server.js"]`, not `npm start`, so it stays inside the 50 MB memory limit (see the Liferay Cloud skill).
 6. Run `./gradlew build` locally and verify that it compiles successfully without any warnings.
 
@@ -23,4 +23,4 @@ When contributing a new Client Extension to the `ldm-cx-samples` repository, ens
 
 ---
 
-_Last Updated: 2026-12-03_ | _Last Reviewed: 2026-12-03_
+_Last Updated: 2026-12-04_ | _Last Reviewed: 2026-12-04_

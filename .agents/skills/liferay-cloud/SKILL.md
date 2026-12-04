@@ -17,8 +17,10 @@ To ensure compatibility with the **Liferay Docker Manager (LDM)** and real Lifer
 
 - **Frontend (Caddy)**: `targetPort: 80`.
 - Backend (Node.js): `targetPort: 3001-3004`.
-- **LDM Validation**: All Deployments with a `loadBalancer` must include an explicit `ports` array with `external: true` matching the `targetPort`.
+- **Backend services**: include an explicit `ports` array with `external: true` matching the `targetPort`.
   _Note: Ensure the Dockerfile EXPOSE matches the LCP targetPort._
+- **Static extensions** (theme, brand, favicon, custom elements, spritemap): leave `ports` out or empty. A non-empty `ports` array makes LDM keep a separate Caddy container for the extension instead of serving the zip from Liferay (LDM-#2534), and port 80 collides locally. LDM's validator still warns "loadBalancer defined but no ports are marked as 'external: true'" for these. That warning is expected and is tracked in LDM.
+- **Probes**: every backend service defines a `readinessProbe` and a `livenessProbe` (`httpGet` on its `/ready` route and `targetPort`). LDM turns them into the container's Docker healthcheck. Without them the container gets no healthcheck, so a hung service still counts as running.
 
 ### Memory Management
 
@@ -30,4 +32,4 @@ To ensure compatibility with the **Liferay Docker Manager (LDM)** and real Lifer
 
 ---
 
-_Last Updated: 2026-12-03_ | _Last Reviewed: 2026-12-03_
+_Last Updated: 2026-12-04_ | _Last Reviewed: 2026-12-04_

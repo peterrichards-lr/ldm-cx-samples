@@ -412,7 +412,7 @@ print(next((str(c["fragmentCollectionId"]) for c in json.loads(sys.argv[1]) if c
         fail "global fragment collection '${name}' is missing (collections: $(python3 -c 'import json,sys; print([c.get("name") for c in json.loads(sys.argv[1])])' "$collections"))"
         continue
     fi
-    entries="$(api "fragment.fragmententry/get-fragment-entries-by-fragment-collection-id?fragmentCollectionId=${collection_id}" || echo '[]')"
+    entries="$(api "fragment.fragmententry/get-fragment-entries?fragmentCollectionId=${collection_id}" || echo '[]')"
     keys="$(python3 -c 'import json,sys; print(",".join(sorted(e.get("fragmentEntryKey", "") for e in json.loads(sys.argv[1]))))' "$entries")"
     missing=""
     wanted="${want#*:}"

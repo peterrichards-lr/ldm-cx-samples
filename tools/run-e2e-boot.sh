@@ -398,6 +398,35 @@ print(src.group(1).replace("&amp;", "&") if src else "")
     fi
 done
 
+# The company-wide fragment zips (deploy/ecopulse-supplemental-fragments.zip,
+# deploy/responsive-menus.zip) must end up in the Global site's fragment
+# collections, with their fragments.
+echo "🔍 Checking the global fragment collections..."
+global_group="$(api "group/get-company-group?companyId=${COMPANY_ID}" |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["groupId"])')"
+collections="$(api "fragment.fragmentcollection/get-fragment-collections?groupId=${global_group}" || echo '[]')"
+for want in "EcoPulse Supplemental:utility-status,emergency-alert" "EcoPulse Navigation:responsive-menu"; do
+    name="${want%%:*}"
+    collection_id="$(python3 -c 'import json,sys
+print(next((str(c["fragmentCollectionId"]) for c in json.loads(sys.argv[1]) if c.get("name") == sys.argv[2]), ""))' "$collections" "$name")"
+    if [ -z "$collection_id" ]; then
+        fail "global fragment collection '${name}' is missing (collections: $(python3 -c 'import json,sys; print([c.get("name") for c in json.loads(sys.argv[1])])' "$collections"))"
+        continue
+    fi
+    entries="$(api "fragment.fragmententry/get-fragment-entries-by-fragment-collection-id?fragmentCollectionId=${collection_id}" || echo '[]')"
+    keys="$(python3 -c 'import json,sys; print(",".join(sorted(e.get("fragmentEntryKey", "") for e in json.loads(sys.argv[1]))))' "$entries")"
+    missing=""
+    wanted="${want#*:}"
+    for key in ${wanted//,/ }; do
+        [[ ",${keys}," == *",${key},"* ]] || missing="${missing} ${key}"
+    done
+    if [ -z "$missing" ]; then
+        echo "  ✅ global collection '${name}': ${keys}"
+    else
+        fail "global collection '${name}' lacks:${missing} (has: ${keys:-nothing})"
+    fi
+done
+
 # Re-importing ecopulse-batch (a redeploy, or a new release on an existing
 # project) updates the object definitions; it must not drop the relationship.
 echo "🔍 Redeploying ecopulse-batch..."

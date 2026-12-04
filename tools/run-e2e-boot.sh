@@ -399,12 +399,11 @@ print(src.group(1).replace("&amp;", "&") if src else "")
 done
 
 # The company-wide fragment zips (deploy/ecopulse-supplemental-fragments.zip,
-# deploy/responsive-menus.zip) must end up in the Global site's fragment
-# collections, with their fragments.
+# deploy/responsive-menus.zip) must end up as company-wide fragment
+# collections, with their fragments. Liferay imports deploy/ fragment zips
+# with groupId 0 (shared by every site), not into the Global site's group.
 echo "🔍 Checking the global fragment collections..."
-global_group="$(api "group/get-company-group?companyId=${COMPANY_ID}" |
-    python3 -c 'import json,sys; print(json.load(sys.stdin)["groupId"])')"
-collections="$(api "fragment.fragmentcollection/get-fragment-collections?groupId=${global_group}" || echo '[]')"
+collections="$(api "fragment.fragmentcollection/get-fragment-collections?groupId=0" || echo '[]')"
 for want in "EcoPulse Supplemental:utility-status,emergency-alert" "EcoPulse Navigation:responsive-menu"; do
     name="${want%%:*}"
     collection_id="$(python3 -c 'import json,sys

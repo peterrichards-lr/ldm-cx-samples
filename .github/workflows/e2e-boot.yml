@@ -42,7 +42,7 @@ jobs:
     name: Boot Liferay from the samples package (${{ matrix.boot }})
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -84,11 +84,14 @@ jobs:
 
       # The key is only staged into the throwaway project's deploy/; the
       # package is built before it exists and LDM strips licences anyway.
+      # `timeout` stops a hung boot well inside the job limit, so the script's
+      # cleanup still collects diagnostics and the upload below still runs; a
+      # job timeout would skip both. A slow but healthy runner can take ~40 min.
       - name: Boot and check the sites
         env:
           LIFERAY_ACTIVATION_KEY_XML: ${{ secrets.LIFERAY_ACTIVATION_KEY_XML }}
           LDM_DIAG_DIR: ${{ runner.temp }}/ldm-diagnostics
-        run: ./tools/run-e2e-boot.sh
+        run: timeout --kill-after=5m 50m ./tools/run-e2e-boot.sh
 
       # Uploaded on every run, so a passing boot's Liferay log can be compared
       # with a failing one. Named per boot and attempt: names must be unique.

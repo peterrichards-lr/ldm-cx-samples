@@ -108,6 +108,9 @@ cleanup() {
     return "$status"
 }
 trap cleanup EXIT
+# A timeout (CI wraps this script in `timeout`) or Ctrl-C still runs cleanup,
+# so a hung boot keeps its diagnostics and never leaves the key behind.
+trap 'echo "❌ Boot E2E interrupted (timed out?)."; exit 124' TERM INT
 
 # 3. Seed the project, stage the licence, boot, and wait for every deployable
 #    (the site initializers deploy only once Liferay is healthy).

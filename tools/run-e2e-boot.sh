@@ -401,6 +401,34 @@ print(src.group(1).replace("&amp;", "&") if src else "")
     fi
 done
 
+# The company-wide fragment zips (deploy/ecopulse-supplemental-fragments.zip,
+# deploy/responsive-menus.zip) must end up as company-wide fragment
+# collections, with their fragments. Liferay imports deploy/ fragment zips
+# with groupId 0 (shared by every site), not into the Global site's group.
+echo "🔍 Checking the global fragment collections..."
+collections="$(api "fragment.fragmentcollection/get-fragment-collections?groupId=0" || echo '[]')"
+for want in "EcoPulse Supplemental:utility-status,emergency-alert" "EcoPulse Navigation:responsive-menu"; do
+    name="${want%%:*}"
+    collection_id="$(python3 -c 'import json,sys
+print(next((str(c["fragmentCollectionId"]) for c in json.loads(sys.argv[1]) if c.get("name") == sys.argv[2]), ""))' "$collections" "$name")"
+    if [ -z "$collection_id" ]; then
+        fail "global fragment collection '${name}' is missing (collections: $(python3 -c 'import json,sys; print([c.get("name") for c in json.loads(sys.argv[1])])' "$collections"))"
+        continue
+    fi
+    entries="$(api "fragment.fragmententry/get-fragment-entries?fragmentCollectionId=${collection_id}" || echo '[]')"
+    keys="$(python3 -c 'import json,sys; print(",".join(sorted(e.get("fragmentEntryKey", "") for e in json.loads(sys.argv[1]))))' "$entries")"
+    missing=""
+    wanted="${want#*:}"
+    for key in ${wanted//,/ }; do
+        [[ ",${keys}," == *",${key},"* ]] || missing="${missing} ${key}"
+    done
+    if [ -z "$missing" ]; then
+        echo "  ✅ global collection '${name}': ${keys}"
+    else
+        fail "global collection '${name}' lacks:${missing} (has: ${keys:-nothing})"
+    fi
+done
+
 # Re-importing ecopulse-batch (a redeploy, or a new release on an existing
 # project) updates the object definitions; it must not drop the relationship.
 echo "🔍 Redeploying ecopulse-batch..."

@@ -98,6 +98,11 @@ cleanup() {
     docker logs "$PROJECT_ID" > "${DIAG_DIR}/liferay.log" 2>&1 || true
     ls -laR "${PROJECT_DIR}/deploy" "${PROJECT_DIR}/osgi" "${PROJECT_DIR}/.ldm" \
         > "${DIAG_DIR}/project-dirs.txt" 2>&1 || true
+    # The project's logs/ holds what LDM writes there, such as the thread dump
+    # it takes when a site initializer never finishes (LDM-#2659).
+    if [ -d "${PROJECT_DIR}/logs" ]; then
+        cp -R "${PROJECT_DIR}/logs" "${DIAG_DIR}/project-logs" 2>/dev/null || true
+    fi
     if [ "$status" -ne 0 ] || [ "$FAILED" -ne 0 ]; then
         tail -n 150 "${DIAG_DIR}/liferay.log" || true
     fi

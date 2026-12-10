@@ -500,6 +500,16 @@ for svc in $services; do
         fail "${svc}: status=${status} health=${health} oom=${oom} restarts=${restarts:-?}"
         docker logs --tail 20 "$svc" 2>&1 | sed 's/^/    /' || true
     fi
+    # Memory: the limit LDM set from LCP.json "memory", the current usage and
+    # the cgroup's peak since start (cgroup v2 memory.peak, v1 max_usage), so
+    # the LCP.json values can be sized from measurements.
+    limit="$(docker inspect --format '{{.HostConfig.Memory}}' "$svc" 2>/dev/null || echo 0)"
+    usage="$(docker stats --no-stream --format '{{.MemUsage}}' "$svc" 2>/dev/null || echo '?')"
+    peak="$(docker exec "$svc" sh -c 'cat /sys/fs/cgroup/memory.peak 2>/dev/null || cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2>/dev/null' 2>/dev/null || true)"
+    mem_line="${svc}: limit=$(( ${limit:-0} / 1048576 ))MiB usage=${usage} peak=$(( ${peak:-0} / 1048576 ))MiB"
+    echo "    📏 ${mem_line}"
+    mkdir -p "$DIAG_DIR"
+    echo "$mem_line" >> "${DIAG_DIR}/service-memory.txt"
 done
 
 # Optional extra checks while Liferay is still up (see the header).

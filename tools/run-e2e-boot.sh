@@ -124,18 +124,10 @@ docker network create liferay-net >/dev/null 2>&1 || true
 ldm init "$PROJECT_ID" -y --samples --host-name "$HOST_NAME" --no-ssl
 mkdir -p "${PROJECT_DIR}/deploy"
 printf '%s' "$LIFERAY_ACTIVATION_KEY_XML" > "${PROJECT_DIR}/deploy/activation-key.xml"
-# Under GitHub Actions LDM applies its lean profile, which adds
-# -XX:TieredStopAtLevel=1 and so caps the JIT code cache at 48 MB. The cache
-# fills while the site initializers run, and the EcoPulse initializer can then
-# abort silently (#40). Pass the lean heap and metaspace without that flag.
-# The tuning flags such as --jvm-tiered-stop-at-level are ignored once
-# `ldm init` has stored the JVM options (LDM-#2670), so give the whole string.
-# Drop this once LDM's lean profile stops setting the flag (LDM-#2669).
-run_args=(--fast-login)
-if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
-    run_args+=(--jvm-args "-Xms1536m -Xmx2048m -XX:MaxMetaspaceSize=512m -XX:MetaspaceSize=512m")
-fi
-ldm -y run "$PROJECT_ID" "${run_args[@]}"
+# Under GitHub Actions LDM applies its lean profile. Before LDM v2.27.4 that
+# added -XX:TieredStopAtLevel=1, whose 48 MB JIT code cache could fill during
+# the site initializers and abort the EcoPulse one silently (#40, LDM-#2669).
+ldm -y run "$PROJECT_ID" --fast-login
 ldm wait "$PROJECT_ID" --non-interactive --wait-for-deployables
 
 # 4. Check the sites through the portal itself.

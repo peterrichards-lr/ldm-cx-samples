@@ -27,9 +27,10 @@ To ensure compatibility with the **Liferay Docker Manager (LDM)** and real Lifer
 - **Target**: 50MB (Hard-gate).
 - **Learning**: Liferay Gradle plugins default Jobs to 300MB. We must explicitly override this in the root of the extension folder to keep the demo environment lean.
 - **Node services**: start the server directly with `CMD ["node", "server.js"]`, never `CMD ["npm", "start"]`. Under `npm start`, the npm process stays resident beside Node in the same 50MB cgroup, and a start-up spike gets the container OOM-killed (#46). Running Node directly also lets `SIGTERM` reach it, because npm isn't PID 1.
+- **Locally (LDM)**: LDM applies `memory` as a hard Docker limit with no extra swap (since v2.27.4, as on Liferay Cloud) and never changes the value. If an extension is killed for running out of memory, `ldm run` names it, its LCP.json and the limit, and `ldm doctor` shows a failing "Extension Memory" row. The E2E Boot Test logs each service's peak: the Node services peak at about 30–35 MiB, so 50 still has headroom.
 
 <!-- markdownlint-disable MD049 -->
 
 ---
 
-_Last Updated: 2026-12-09_ | _Last Reviewed: 2026-12-09_
+_Last Updated: 2026-12-11_ | _Last Reviewed: 2026-12-11_
